@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nifty 50 Stock Charts</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+
+<body>
+    <div class="header">
+        <div class="header-left">
+            <div class="logo">
+                <span class="logo-icon">📈</span>
+                <span class="logo-text">Nifty 50 Charts</span>
+            </div>
+            <div class="stock-selector">
+                <label for="stockSelect">Stock:</label>
+                <select id="stockSelect"></select>
+            </div>
+            <div class="indicators-panel">
+                <button class="panel-toggle" id="indicatorsToggle">⚙️ Indicators</button>
+                <div class="indicators-dropdown" id="indicatorsDropdown">
+                    <div class="indicator-section">
+                        <h4>Chart Elements</h4>
+                        <label class="toggle-item">
+                            <input type="checkbox" id="toggleCandles" checked>
+                            <span class="toggle-label">Candlesticks</span>
+                        </label>
+                    </div>
+                    <div class="indicator-section">
+                        <h4>Oscillators</h4>
+                        <label class="toggle-item">
+                            <input type="checkbox" id="toggleRSI" checked>
+                            <span class="color-dot" style="background-color: #7E57C2"></span>
+                            <span class="toggle-label">RSI (14)</span>
+                        </label>
+                    </div>
+                    <div class="indicator-section">
+                        <h4>Moving Averages</h4>
+                        <div id="maToggles"></div>
+                    </div>
+                    <div class="indicator-section">
+                        <h4>Add Custom MA</h4>
+                        <div class="add-ma-form">
+                            <input type="number" id="customMaPeriod" placeholder="Period (e.g. 20)" min="2" max="500">
+                            <input type="color" id="customMaColor" value="#00BCD4">
+                            <button id="addMaBtn">Add</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="legend" id="legend">
+        <span class="legend-item ohlc">
+            <span id="legendDate">-</span> |
+            O: <span id="legendOpen">-</span>
+            H: <span id="legendHigh">-</span>
+            L: <span id="legendLow">-</span>
+            C: <span id="legendClose">-</span>
+        </span>
+        <div id="maLegend"></div>
+        <span class="legend-item rsi" id="rsiLegend" style="color: #7E57C2;">RSI: <span id="legendRSI">-</span></span>
+    </div>
+    <div id="chart-container"></div>
+    <div id="rsi-container"></div>
+    <script src="app.js"></script>
+</body>
+
+</html>
