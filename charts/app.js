@@ -674,3 +674,68 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('stockSelect').value = defaultStock;
     updateChart(defaultStock);
 });
+
+// Time Machine: Go to specific date
+function goToDate() {
+    const input = document.getElementById('timeMachineDate');
+    const targetDate = input.value;
+
+    if (!targetDate) {
+        alert('Please select a date first');
+        return;
+    }
+
+    if (!currentData || currentData.length === 0) {
+        alert('Chart data not loaded yet');
+        return;
+    }
+
+    // Find the closest index for the target date
+    let targetIndex = -1;
+
+    for (let i = 0; i < currentData.length; i++) {
+        if (currentData[i].time >= targetDate) {
+            targetIndex = i;
+            break;
+        }
+    }
+
+    // If target date is beyond last data point, use last valid index but warn
+    if (targetIndex === -1) {
+        if (targetDate > currentData[currentData.length - 1].time) {
+            targetIndex = currentData.length - 1;
+        } else {
+            alert('Date not found');
+            return;
+        }
+    }
+
+    // Calculate visible range breadth to preserve zoom
+    const currentRange = chart.timeScale().getVisibleLogicalRange();
+    let rangeBreadth = 50; // Default fallback
+
+    if (currentRange) {
+        rangeBreadth = currentRange.to - currentRange.from;
+    }
+
+    // Center the view on targetIndex
+    const halfBreadth = rangeBreadth / 2;
+    const newFrom = targetIndex - halfBreadth;
+    const newTo = targetIndex + halfBreadth;
+
+    // Apply new range
+    chart.timeScale().setVisibleLogicalRange({
+        from: newFrom,
+        to: newTo
+    });
+}
+
+// Allow Enter key in date input
+const dateInput = document.getElementById('timeMachineDate');
+if (dateInput) {
+    dateInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            goToDate();
+        }
+    });
+}

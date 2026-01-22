@@ -178,6 +178,36 @@ body {
     opacity: 1;
 }
 
+.toggle-item .remove-btn:hover {
+    opacity: 1;
+}
+
+/* Time Machine */
+.time-machine {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: 20px;
+    border-left: 1px solid #363c4e;
+    padding-left: 20px;
+}
+
+.date-input {
+    padding: 7px;
+    font-size: 14px;
+    background-color: #2a2e39;
+    color: #d1d4dc;
+    border: 1px solid #363c4e;
+    border-radius: 4px;
+    font-family: inherit;
+    cursor: text;
+}
+
+.date-input:focus {
+    outline: none;
+    border-color: #2962ff;
+}
+
 /* Add MA Form */
 .add-ma-form {
     display: flex;
