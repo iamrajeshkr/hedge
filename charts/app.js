@@ -96,11 +96,13 @@ function initChart() {
         },
         rightPriceScale: {
             borderColor: '#363c4e',
+            minimumWidth: 80,
         },
         timeScale: {
             borderColor: '#363c4e',
             timeVisible: true,
             secondsVisible: false,
+            rightOffset: 5,
         },
     });
 
@@ -326,7 +328,12 @@ function calculateRSI(data, period = 14) {
     let avgGain = gains.slice(0, period).reduce((a, b) => a + b, 0) / period;
     let avgLoss = losses.slice(0, period).reduce((a, b) => a + b, 0) / period;
 
-    // Calculate RSI for first point
+    // Pad first 'period' points with empty data to align with main chart
+    for (let i = 0; i < period; i++) {
+        result.push({ time: data[i].time }); // value is undefined, creating a gap
+    }
+
+    // Calculate RSI for first point (at index 'period')
     let rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
     let rsi = 100 - (100 / (1 + rs));
     result.push({ time: data[period].time, value: rsi });
@@ -342,8 +349,11 @@ function calculateRSI(data, period = 14) {
         result.push({ time: data[i + 1].time, value: rsi });
     }
 
+    console.log(`RSI calculated: ${result.length} points, Last time: ${result[result.length - 1].time}`);
     return result;
 }
+
+
 
 // Initialize RSI chart (separate chart with synced time scale)
 function initRSIChart() {
@@ -374,10 +384,12 @@ function initRSIChart() {
         rightPriceScale: {
             borderColor: '#363c4e',
             scaleMargins: { top: 0.1, bottom: 0.1 },
+            minimumWidth: 80,
         },
         timeScale: {
             borderColor: '#363c4e',
             visible: false, // Hide time scale on RSI (use main chart's)
+            rightOffset: 5,
         },
     });
 
@@ -427,6 +439,50 @@ function initRSIChart() {
     rsiChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
         if (range && chart) {
             chart.timeScale().setVisibleLogicalRange(range);
+        }
+    });
+
+    // Sync bar spacing between charts (for horizontal alignment)
+    const syncBarSpacing = () => {
+        const mainOptions = chart.timeScale().options();
+        rsiChart.timeScale().applyOptions({
+            barSpacing: mainOptions.barSpacing,
+            rightOffset: mainOptions.rightOffset,
+        });
+    };
+
+    // Apply initial bar spacing
+    syncBarSpacing();
+
+    // Subscribe to time scale options changes
+    chart.timeScale().subscribeVisibleTimeRangeChange(() => {
+        syncBarSpacing();
+    });
+
+    // Sync crosshairs between charts
+    chart.subscribeCrosshairMove(param => {
+        if (rsiChart && param.time) {
+            rsiChart.setCrosshairPosition(
+                param.seriesData.get(rsiSeries)?.value ?? 0,
+                param.time,
+                rsiSeries
+            );
+        } else if (rsiChart) {
+            rsiChart.clearCrosshairPosition();
+        }
+    });
+
+    rsiChart.subscribeCrosshairMove(param => {
+        if (chart && param.time) {
+            chart.setCrosshairPosition(
+                param.seriesData.get(candlestickSeries)?.close ?? 0,
+                param.time,
+                candlestickSeries
+            );
+            // Update main chart legend when hovering on RSI
+            updateLegend(param);
+        } else if (chart) {
+            chart.clearCrosshairPosition();
         }
     });
 }
@@ -524,8 +580,24 @@ async function updateChart(ticker) {
         rsiSeries.setData(rsiData);
     }
 
-    // Fit content
+    // Fit content on main chart first
     chart.timeScale().fitContent();
+
+    // Sync RSI chart to main chart after a brief delay to ensure rendering is complete
+    if (rsiChart) {
+        setTimeout(() => {
+            const range = chart.timeScale().getVisibleLogicalRange();
+            if (range) {
+                rsiChart.timeScale().setVisibleLogicalRange(range);
+            }
+            // Also sync bar spacing
+            const mainOptions = chart.timeScale().options();
+            rsiChart.timeScale().applyOptions({
+                barSpacing: mainOptions.barSpacing,
+                rightOffset: mainOptions.rightOffset,
+            });
+        }, 50);
+    }
 
     // Update title
     document.title = `${ticker} - ${NIFTY_50_STOCKS[ticker]}`;
