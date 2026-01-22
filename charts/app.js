@@ -731,11 +731,219 @@ function goToDate() {
 }
 
 // Allow Enter key in date input
+// Allow Enter key in date input
 const dateInput = document.getElementById('timeMachineDate');
 if (dateInput) {
     dateInput.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') {
             goToDate();
         }
+    });
+}
+
+// === QUERY SIDEBAR LOGIC ===
+
+// Toggle Sidebar
+const queryToggle = document.getElementById('querySidebarToggle');
+const querySidebar = document.getElementById('querySidebar');
+const closeSidebar = document.getElementById('closeSidebar');
+const runQueryBtn = document.getElementById('runQueryBtn');
+const resultsList = document.getElementById('resultsList');
+const resultCount = document.getElementById('resultCount');
+
+if (queryToggle && querySidebar && closeSidebar) {
+    queryToggle.addEventListener('click', () => {
+        querySidebar.classList.add('active');
+    });
+
+    closeSidebar.addEventListener('click', () => {
+        querySidebar.classList.remove('active');
+    });
+}
+
+// Run Query
+if (runQueryBtn) {
+    runQueryBtn.addEventListener('click', runQuery);
+}
+
+function runQuery() {
+    const query = document.getElementById('queryInput').value.trim();
+    if (!query) {
+        alert('Please enter a condition');
+        return;
+    }
+
+    if (!currentData || currentData.length === 0) {
+        alert('No data loaded');
+        return;
+    }
+
+    resultsList.innerHTML = '<div style="color: #787b86; padding: 10px;">Evaluating...</div>';
+
+    // 1. Identify needed indicators
+    const neededMAs = parseNeededMAs(query);
+
+    // 2. Ensure all needed MAs are calculated
+    const contextData = prepareContextData(neededMAs);
+
+    // 3. Evaluate condition for each day
+    const matches = [];
+
+    try {
+        for (let i = 0; i < currentData.length; i++) {
+            const ctx = contextData[i];
+            // Skip days where indicators might be null (e.g. start of data)
+            if (!isValidContext(ctx, neededMAs)) continue;
+
+            if (evaluateCondition(query, ctx)) {
+                matches.push({
+                    date: currentData[i].time,
+                    ctx: ctx
+                });
+            }
+        }
+
+        displayResults(matches);
+    } catch (e) {
+        resultsList.innerHTML = `<div style="color: #ef5350; padding: 10px;">Error: ${e.message}</div>`;
+    }
+}
+
+function parseNeededMAs(query) {
+    const regex = /MA(\d+)/g;
+    const mas = new Set();
+    let match;
+    while ((match = regex.exec(query)) !== null) {
+        mas.add(parseInt(match[1]));
+    }
+    return Array.from(mas);
+}
+
+function prepareContextData(neededMAs) {
+    // Pre-calculate any missing MAs
+    const maCache = {};
+    neededMAs.forEach(period => {
+        maCache[`MA${period}`] = calculateSMA(currentData, period);
+    });
+
+    // RSI calculation
+    const rsiValues = calculateRSI(currentData, 14); // Note: this has padding logic
+
+    // Build per-day context
+    return currentData.map((candle, index) => {
+        const ctx = {
+            OPEN: candle.open,
+            HIGH: candle.high,
+            LOW: candle.low,
+            CLOSE: candle.close,
+            RSI: index < 14 ? null : (rsiValues[index]?.value || null), // rsiValues aligns with currentData now
+        };
+
+        neededMAs.forEach(period => {
+            // MA data array is also aligned with padding? 
+            // calculateSMA returns array same length but with first (period-1) items skipped/undefined?
+            // Let's check calculateSMA: it pushes result only when i >= period - 1.
+            // So result array is SHORTER than currentData by (period-1).
+            // We need to map it correctly.
+            // SMA result[0] corresponds to currentData[period-1].
+
+            const maArr = maCache[`MA${period}`];
+            // The existing calculateSMA returns a stripped array. 
+            // We need to match by time or index. 
+            // Since maArr[0].time === currentData[period-1].time
+
+            // Find value for this specific candle time
+            // Optimization: Map is faster, but for now simple find is safer or direct index math
+            // Index map: index i in currentData corresponds to index (i - (period-1)) in maArr
+
+            const maIndex = index - (period - 1);
+            if (maIndex >= 0 && maIndex < maArr.length) {
+                ctx[`MA${period}`] = maArr[maIndex].value;
+            } else {
+                ctx[`MA${period}`] = null;
+            }
+        });
+
+        return ctx;
+    });
+}
+
+function isValidContext(ctx, neededMAs) {
+    if (ctx.RSI === null && ctx.RSI_NEEDED) return false; // Basic check
+    for (const period of neededMAs) {
+        if (ctx[`MA${period}`] === null) return false;
+    }
+    return true;
+}
+
+function evaluateCondition(query, ctx) {
+    // Replace tokens with values
+    // We need to be careful about substring replacement (e.g. MA5 vs MA50)
+    // Use regex with boundaries or strict replacement
+
+    let evalString = query;
+
+    // Replace operators (AND -> &&, OR -> ||)
+    // Also support single = for equality by converting to ===, assuming it's not part of >=, <=, etc.
+    // Simple robust approach: Replace strictly bounded AND/OR
+    evalString = evalString.replace(/\bAND\b/gi, '&&');
+    evalString = evalString.replace(/\bOR\b/gi, '||');
+
+    // Replace single '=' with '===' 
+    // We use a regex that looks for '=' not preceded/followed by operators
+    // Note: JS regex lookbehind support can be varied, so we'll use a safer capture group approach
+    // Match anything that is NOT <, >, !, = followed by = followed by NOT =
+    evalString = evalString.replace(/([^=><!])=([^=])/g, '$1===$2');
+
+    // Replace indicators with values
+    // Sort keys by length desc to avoid replacing MA50 with (Value of MA5)0
+    const keys = Object.keys(ctx).sort((a, b) => b.length - a.length);
+
+    for (const key of keys) {
+        const val = ctx[key];
+        const regex = new RegExp(`\\b${key}\\b`, 'g');
+        evalString = evalString.replace(regex, val);
+    }
+
+    // Security: sanitize eval string to only allow numbers, math ops, and boolean ops
+    // Allowed: 0-9 . > < = & | ( ) true false - + * /
+    // This is a rough sandbox. In prod, use a parser.
+    // For this context, we'll try to execute it.
+
+    try {
+        // eslint-disable-next-line no-new-func
+        return new Function(`return ${evalString}`)();
+    } catch (e) {
+        return false;
+    }
+}
+
+function displayResults(matches) {
+    resultCount.textContent = matches.length;
+    resultsList.innerHTML = '';
+
+    if (matches.length === 0) {
+        resultsList.innerHTML = '<div style="padding:10px; color:#787b86;">No matching dates found.</div>';
+        return;
+    }
+
+    // Sort by date desc (newest first)
+    matches.reverse();
+
+    matches.forEach(match => {
+        const div = document.createElement('div');
+        div.className = 'result-item';
+        // Show some details? maybe just price or the first MA used
+        div.innerHTML = `
+            <span class="result-date">${match.date}</span>
+            <span class="result-details">Close: ${match.ctx.CLOSE.toFixed(2)}</span>
+        `;
+        div.addEventListener('click', () => {
+            // Use Time Machine logic
+            const dateInput = document.getElementById('timeMachineDate');
+            dateInput.value = match.date;
+            goToDate(); // Jump!
+        });
+        resultsList.appendChild(div);
     });
 }

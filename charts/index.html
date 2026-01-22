@@ -56,6 +56,30 @@
                 <input type="date" id="timeMachineDate" class="date-input">
                 <button onclick="goToDate()" class="panel-toggle">Go to Date</button>
             </div>
+            <div class="header-right">
+                <button class="panel-toggle" id="querySidebarToggle">🔍 Query</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Query Sidebar -->
+    <div class="sidebar" id="querySidebar">
+        <div class="sidebar-header">
+            <h3>Conditional Search</h3>
+            <button class="close-sidebar" id="closeSidebar">×</button>
+        </div>
+        <div class="sidebar-content">
+            <div class="query-section">
+                <label for="queryInput">Condition:</label>
+                <textarea id="queryInput" placeholder="e.g. MA5 > MA25 AND RSI < 30"></textarea>
+                <button id="runQueryBtn" class="primary-btn">Run Search</button>
+            </div>
+            <div class="results-section">
+                <h4>Results (<span id="resultCount">0</span>)</h4>
+                <div class="results-list" id="resultsList">
+                    <!-- Results will appear here -->
+                </div>
+            </div>
         </div>
     </div>
     <div class="legend" id="legend">
