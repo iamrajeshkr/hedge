@@ -555,7 +555,7 @@ def main():
     print("="*80)
     
     strategy = TrendFollowingStrategy(
-        data_path='/mnt/user-data/uploads/coalindia_processed.csv',
+        data_path='signals/coalindia_processed.csv',
         initial_capital=100000
     )
     
@@ -566,8 +566,8 @@ def main():
     )
     
     strategy.print_report()
-    strategy.plot_results('/mnt/user-data/outputs/trend_following_results.png')
-    strategy.export_trades('/mnt/user-data/outputs/trend_following_trades.csv')
+    strategy.plot_results('signals/results/trend_following_results.png')
+    strategy.export_trades('signals/results/trend_following_trades.csv')
 
 
 if __name__ == "__main__":
